@@ -56,4 +56,4 @@ This server has no authentication, so anyone who can reach it can call its tools
 
 ## License and conduct
 
-See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Add a license file before publishing.
+Released under the [MIT License](LICENSE). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
