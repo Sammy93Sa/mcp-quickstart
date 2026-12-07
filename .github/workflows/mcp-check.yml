@@ -49,6 +49,12 @@ jobs:
         with:
           command: check
           url: http://127.0.0.1:3000/mcp
+          # Starling's default (auto) first sends server/discover with protocol
+          # revision 2026-07-28. SDK 1.32.2 answers that with HTTP 400, and
+          # auto only falls back to initialize on "method not found", so the
+          # check stopped at "transport_error". Pin the newest revision the SDK
+          # supports. Raise this when the SDK learns 2026-07-28.
+          protocol: '2025-11-25'
           all-protocols: 'false'
 
       - name: Server log

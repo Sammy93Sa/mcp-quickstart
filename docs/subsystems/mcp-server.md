@@ -46,11 +46,13 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 
 > ⚠️ Two CI workflows (`.github/workflows/mcp-check.yml`, `.github/workflows/mcp-zap-scan.yml`) start `node server.mjs` and target `http://127.0.0.1:3000/mcp`. Both hard-code port 3000 and treat any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:105`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update both workflows or CI will fail at startup. The ZAP workflow sends mutating `tools/call` requests, so point it only at a server you own.
 
+> ⚠️ A client that starts with `server/discover` and the 2026-07-28 header is rejected with HTTP 400, not "method not found". Starling's default `auto` mode does exactly that and gives up with `transport_error` instead of falling back to `initialize`, so `.github/workflows/mcp-check.yml` pins `protocol: '2025-11-25'`. Remove the pin only after the SDK supports 2026-07-28.
+
 ## Versions
 
 Written against `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7 (the Anthropic quickstart this came from was verified with 1.30.1 and 4.6.5). The SDK marks the older `resource()` and `prompt()` methods deprecated in favour of `registerResource()` and `registerPrompt()`, which this file uses.
 
-The official docs for the 2026-07-28 revision show results with a `resultType` field, per-request `_meta`, and caching hints (`ttlMs`, `cacheScope`). The replies from this server, checked with curl, carry none of these, so it answers in the older shape. Whether SDK 1.32.2 can negotiate the newer revision was not checked.
+The official docs for the 2026-07-28 revision show results with a `resultType` field, per-request `_meta`, and caching hints (`ttlMs`, `cacheScope`). The replies from this server, checked with curl, carry none of these, so it answers in the older shape. SDK 1.32.2 does not accept the newer revision: a request carrying `mcp-protocol-version: 2026-07-28` gets HTTP 400 ("Unsupported protocol version", supported up to 2025-11-25), checked with curl and seen in the Starling CI log.
 
 ## Tests
 
