@@ -7,7 +7,9 @@ sources:
   - code: server.mjs
   - code: package.json
   - code: README.md
-verified_at: 6271f7f
+  - code: .github/workflows/mcp-check.yml
+  - code: .github/workflows/mcp-zap-scan.yml
+verified_at: 4e0993d
 ---
 
 # MCP server (server.mjs)
@@ -41,6 +43,8 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 
 > ⚠️ The server listens on `127.0.0.1` only and has no authentication. claude.ai cannot reach it until it is hosted at a public HTTPS address, and once hosted anyone who can reach it can call its tools. Add sign-in before exposing it.
 
+> ⚠️ Two CI workflows (`.github/workflows/mcp-check.yml`, `.github/workflows/mcp-zap-scan.yml`) start `node server.mjs` and target `http://127.0.0.1:3000/mcp`. Both hard-code port 3000 and treat any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:105`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update both workflows or CI will fail at startup. The ZAP workflow sends mutating `tools/call` requests, so point it only at a server you own.
+
 ## Versions
 
 Written against `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7 (the Anthropic quickstart this came from was verified with 1.30.1 and 4.6.5). The SDK marks the older `resource()` and `prompt()` methods deprecated in favour of `registerResource()` and `registerPrompt()`, which this file uses.
@@ -49,4 +53,4 @@ The official docs for the 2026-07-28 revision show results with a `resultType` f
 
 ## Not verified here
 
-The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed.
+The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed. The two CI workflows were pushed but had not run on GitHub when this was written, so it is not known whether the Starling check or the ZAP scan passes.
