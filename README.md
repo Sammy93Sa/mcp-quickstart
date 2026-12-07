@@ -5,6 +5,7 @@ A minimal MCP server in plain JavaScript (no build step). It exposes the three s
 | Primitive | Name | What it does |
 | --- | --- | --- |
 | Tool | `roll_dice` | Rolls `count` dice with `sides` sides each and returns each roll and the total |
+| Tool | `ask_model` | Sends a short prompt to a model through [OpenRouter](https://openrouter.ai) and returns the reply; needs `OPENROUTER_API_KEY` (see below) |
 | Resource | `dice://rules` | Read-only text describing the limits `roll_dice` enforces |
 | Resource template | `dice://odds/{sides}/{count}` | Lowest, highest and average total for that many dice, with `completion/complete` suggestions for both variables |
 | Prompt | `roll-for-game` | Template that asks the model to roll the right dice for a named game; the `game` argument has `completion/complete` suggestions |
@@ -49,6 +50,18 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 ```
 
 Use `resources/list` or `prompts/list` to see the other primitives.
+
+## Use OpenRouter
+
+`ask_model` reads your key from the environment of the process that runs the server. Put it in your terminal, not in a file you commit:
+
+```bash
+export OPENROUTER_API_KEY=...        # your key; never paste it into the code, an issue or a chat
+export OPENROUTER_MODEL=openai/gpt-4o-mini   # optional; the default is openrouter/auto
+node server.mjs
+```
+
+Without the key the tool still answers, with an error that says the key is missing. Each call is limited to a 2,000-character prompt and 300 output tokens. **Anyone who can reach the server can spend your key**, and this server has no sign-in, so keep it on `127.0.0.1`. To keep the key in a file, use `node --env-file=.env server.mjs`; `.env` is already in `.gitignore`.
 
 ## Run the tests
 

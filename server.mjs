@@ -89,7 +89,48 @@ function buildServer() {
       messages: [{ role: 'user', content: { type: 'text', text: `Use the roll_dice tool to make a typical opening roll for ${game}, then explain what the result means.` } }],
     }),
   );
+
+  // Fourth tool: asks a model through OpenRouter. The API key is read from the server's environment, never from code.
+  server.registerTool(
+    'ask_model',
+    {
+      title: 'Ask a model through OpenRouter',
+      description: 'Send a short prompt to a model through OpenRouter and return its reply. Needs OPENROUTER_API_KEY in the server environment.',
+      inputSchema: {
+        prompt: z.string().min(1).max(2000).describe('What to ask'),
+        model: z.string().min(1).max(100).optional().describe('OpenRouter model id, for example openai/gpt-4o-mini. Defaults to OPENROUTER_MODEL, then openrouter/auto'),
+      },
+    },
+    async ({ prompt, model }) => askOpenRouter(prompt, model),
+  );
   return server;
+}
+
+const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] });
+
+// Calls OpenRouter's chat completions endpoint. Errors come back as tool results (isError), never as a crash,
+// and nothing derived from the key or the response body is put in the message.
+async function askOpenRouter(prompt, model) {
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) return fail('OPENROUTER_API_KEY is not set on the server, so ask_model cannot call OpenRouter.');
+  const base = process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1';
+  try {
+    const res = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model ?? process.env.OPENROUTER_MODEL ?? 'openrouter/auto',
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 300, // keeps one call cheap
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return fail(`OpenRouter answered HTTP ${res.status}.`);
+    const text = (await res.json()).choices?.[0]?.message?.content;
+    return text ? { content: [{ type: 'text', text }] } : fail('OpenRouter returned no text.');
+  } catch (err) {
+    return fail(`Could not reach OpenRouter: ${err.name === 'TimeoutError' ? 'timed out after 30 seconds' : err.message}`);
+  }
 }
 
 // Streamable HTTP: every MCP message arrives as a POST to /mcp. Stateless, so each request gets a fresh server.

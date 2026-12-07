@@ -14,13 +14,14 @@ verified_at: 33bdb64
 
 # MCP server (server.mjs)
 
-The whole project is one file, `server.mjs`. It builds an MCP server with the TypeScript SDK and serves it over Streamable HTTP at `POST /mcp` on `127.0.0.1:3000` (`PORT` overrides the port, `server.mjs:108`).
+The whole project is one file, `server.mjs`. It builds an MCP server with the TypeScript SDK and serves it over Streamable HTTP at `POST /mcp` on `127.0.0.1:3000` (`PORT` overrides the port, `server.mjs:149`).
 
 ## What it exposes
 
 `buildServer()` (`server.mjs:14`) registers every server primitive once:
 
 - **Tool `roll_dice`** (`server.mjs:18`): `sides` is a whole number from 2 to 100, `count` from 1 to 10 and defaults to 1 (`server.mjs:25`). It returns one text block with the rolls and the total.
+- **Tool `ask_model`** (`server.mjs:94`): sends `prompt` (up to 2,000 characters) to OpenRouter and returns the reply. The key comes from `OPENROUTER_API_KEY`, the model from the `model` argument, then `OPENROUTER_MODEL`, then `openrouter/auto`. Each call is capped at 300 output tokens and 30 seconds. `OPENROUTER_BASE_URL` points it elsewhere, which the tests use to run a fake OpenRouter.
 - **Resource `dice://rules`** (`server.mjs:37`): read-only text describing those limits.
 - **Resource template `dice://odds/{sides}/{count}`** (`server.mjs:51`): returns the lowest, highest and average total as JSON. It shows up in `resources/templates/list`, not in `resources/list`. Each variable offers suggestions through `completion/complete` with `ref/resource` (`SIDES` at `server.mjs:11`).
 - **Prompt `roll-for-game`** (`server.mjs:77`): takes a `game` string and returns a user message asking the model to call `roll_dice`. The `game` argument is wrapped in `completable()` and suggests names from `GAMES` (`server.mjs:8`) through `completion/complete` with `ref/prompt`.
@@ -29,7 +30,7 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 
 ## How a request is handled
 
-`createMcpExpressApp()` (`server.mjs:96`) gives an Express app with JSON parsing and localhost protection. Each `POST /mcp` builds a fresh server and transport with no session id, hands the request over, and closes both when the response ends (`server.mjs:96-103`). `GET` and `DELETE` on `/mcp` answer 405 (`server.mjs:104`).
+`createMcpExpressApp()` (`server.mjs:137`) gives an Express app with JSON parsing and localhost protection. Each `POST /mcp` builds a fresh server and transport with no session id, hands the request over, and closes both when the response ends (`server.mjs:137-103`). `GET` and `DELETE` on `/mcp` answer 405 (`server.mjs:145`).
 
 > ⚠️ Clients must send `Accept: application/json, text/event-stream`. Without it the SDK answers 406 and the tool never runs. Replies come back as a server-sent event, so read the `data:` line, not a bare JSON body.
 
@@ -43,9 +44,11 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 
 > ⚠️ The server listens on `127.0.0.1` only and has no authentication. claude.ai cannot reach it until it is hosted at a public HTTPS address, and once hosted anyone who can reach it can call its tools. Add sign-in before exposing it.
 
-> ⚠️ The CI workflow `.github/workflows/mcp-check.yml` starts `node server.mjs` and targets `http://127.0.0.1:3000/mcp`. It hard-codes port 3000 and treats any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:105`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update that workflow or CI will fail at startup.
+> ⚠️ The CI workflow `.github/workflows/mcp-check.yml` starts `node server.mjs` and targets `http://127.0.0.1:3000/mcp`. It hard-codes port 3000 and treats any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:146`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update that workflow or CI will fail at startup.
 
 > ⚠️ A client that starts with `server/discover` and the 2026-07-28 header is rejected with HTTP 400, not "method not found". Starling's default `auto` mode does exactly that and gives up with `transport_error` instead of falling back to `initialize`, so `.github/workflows/mcp-check.yml` pins `protocol: '2025-11-25'`. Remove the pin only after the SDK supports 2026-07-28.
+
+> ⚠️ `ask_model` spends a real key: anyone who can reach the server can make calls billed to `OPENROUTER_API_KEY`, and the server has no sign-in. Keep it on `127.0.0.1`, keep the key in the environment (never in the code or a committed file), and do not widen the prompt or token caps without adding authentication. A missing key, an HTTP error or a timeout comes back as an `isError` result with only the status or a short reason; the response body is never echoed.
 
 ## Versions
 
@@ -55,7 +58,7 @@ The official docs for the 2026-07-28 revision show results with a `resultType` f
 
 ## Tests
 
-`npm test` runs `test/smoke.test.mjs`, which spawns `server.mjs` with `PORT` set to a free port and calls it over HTTP. It covers the tool, both resources, the prompt, completion, the two error shapes and the 405 and 406 answers. Because it starts the real file, it fails if the server stops answering `GET /mcp` or changes an error shape the traps above describe.
+`npm test` runs `test/smoke.test.mjs`, which spawns `server.mjs` with `PORT` set to a free port and calls it over HTTP. It covers the tools (`ask_model` against a fake OpenRouter, so no key or network is needed), both resources, the prompt, completion, the two error shapes and the 405 and 406 answers. Because it starts the real file, it fails if the server stops answering `GET /mcp` or changes an error shape the traps above describe.
 
 ## Not verified here
 

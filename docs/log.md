@@ -51,3 +51,10 @@ Append-only. Newest entries at the bottom.
 - The server has had no security scan. `monk-eee/starling` (`mcp-check.yml`) and the smoke test (`test.yml`) remain
 - A ZAP run already started on GitHub keeps running until its time limit; deleting the file does not stop it
 
+## [2026-12-07] update | ask_model tool for OpenRouter
+
+- Added the `ask_model` tool to `server.mjs` (`94`) and `askOpenRouter()` (`113`). The key is read from `OPENROUTER_API_KEY` at call time; nothing is stored, logged or written to a file. Missing key, HTTP error and timeout all return `isError` results
+- `test/smoke.test.mjs` now starts a fake OpenRouter and runs 14 tests (4 new). Never run against the real service: the test environment drops every `OPENROUTER_*` variable first
+- Not verified: a real call to openrouter.ai. The sandbox has no key, and the first real use is on the owner's machine
+- Line citations in `subsystems/mcp-server.md` after `server.mjs:94` moved (`96`->`137`, `104`->`145`, `105`->`146`, `108`->`149`)
+

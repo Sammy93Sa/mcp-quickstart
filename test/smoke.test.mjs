@@ -4,14 +4,20 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-let child;
+const children = [];
 let url;
 let nextId = 1;
-let output = '';
+let mock;
+let mockUrl;
+const seen = []; // what the fake OpenRouter received
+
+// The developer's real OpenRouter settings must never reach a test run.
+const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('OPENROUTER_')));
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -30,8 +36,8 @@ function parseBody(text) {
   return JSON.parse(line ? line.slice(6) : text);
 }
 
-async function rpc(method, params = {}) {
-  const res = await fetch(url, {
+async function rpc(method, params = {}, target = url) {
+  const res = await fetch(target, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
     body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }),
@@ -40,30 +46,57 @@ async function rpc(method, params = {}) {
   return parseBody(await res.text());
 }
 
-before(async () => {
+// Starts server.mjs on a free port with the given extra environment; resolves to its /mcp URL.
+async function startServer(env = {}) {
   const port = await freePort();
-  url = `http://127.0.0.1:${port}/mcp`;
-  child = spawn(process.execPath, ['server.mjs'], {
+  const target = `http://127.0.0.1:${port}/mcp`;
+  let output = '';
+  const child = spawn(process.execPath, ['server.mjs'], {
     cwd: root,
-    env: { ...process.env, PORT: String(port) },
+    env: { ...baseEnv, ...env, PORT: String(port) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  children.push(child);
   child.stdout.on('data', (d) => (output += d));
   child.stderr.on('data', (d) => (output += d));
   // Any HTTP answer to GET /mcp (the server returns 405) means it is listening.
   for (let i = 0; i < 50; i++) {
     if (child.exitCode !== null) throw new Error(`server exited early:\n${output}`);
     try {
-      await fetch(url);
-      return;
+      await fetch(target);
+      return target;
     } catch {
       await new Promise((r) => setTimeout(r, 100));
     }
   }
   throw new Error(`server did not start:\n${output}`);
+}
+
+before(async () => {
+  // A fake OpenRouter: records each request and answers like the real chat completions endpoint.
+  mock = createHttpServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const body = JSON.parse(raw);
+      seen.push({ path: req.url, auth: req.headers.authorization, body });
+      if (body.model === 'force-error') {
+        res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"boom"}');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: `mock reply from ${body.model}` } }] }));
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  mockUrl = `http://127.0.0.1:${mock.address().port}`;
+  url = await startServer({ OPENROUTER_API_KEY: 'test-key', OPENROUTER_BASE_URL: mockUrl });
 });
 
-after(() => child?.kill());
+after(() => {
+  children.forEach((c) => c.kill());
+  mock?.close();
+});
 
 test('initialize advertises every primitive and completions', async () => {
   const { result } = await rpc('initialize', {
@@ -145,4 +178,36 @@ test('GET /mcp is 405, and a POST without the Accept header is 406', async () =>
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
   });
   assert.equal(res.status, 406);
+});
+
+test('ask_model sends the prompt and the key to OpenRouter and returns the reply', async () => {
+  seen.length = 0;
+  const { result } = await rpc('tools/call', { name: 'ask_model', arguments: { prompt: 'Say hi' } });
+  assert.notEqual(result.isError, true);
+  assert.equal(result.content[0].text, 'mock reply from openrouter/auto');
+  assert.equal(seen[0].path, '/chat/completions');
+  assert.equal(seen[0].auth, 'Bearer test-key');
+  assert.equal(seen[0].body.messages[0].content, 'Say hi');
+  assert.equal(seen[0].body.max_tokens, 300);
+});
+
+test('ask_model uses the model argument when given', async () => {
+  const { result } = await rpc('tools/call', { name: 'ask_model', arguments: { prompt: 'x', model: 'some/model' } });
+  assert.equal(result.content[0].text, 'mock reply from some/model');
+});
+
+test('ask_model reports an OpenRouter error without leaking the key or the response body', async () => {
+  const { result } = await rpc('tools/call', { name: 'ask_model', arguments: { prompt: 'x', model: 'force-error' } });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /HTTP 500/);
+  assert.doesNotMatch(result.content[0].text, /test-key|boom/);
+});
+
+test('ask_model without OPENROUTER_API_KEY fails cleanly and the server keeps running', async () => {
+  const bare = await startServer();
+  const { result } = await rpc('tools/call', { name: 'ask_model', arguments: { prompt: 'x' } }, bare);
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /OPENROUTER_API_KEY is not set/);
+  const again = await rpc('tools/call', { name: 'roll_dice', arguments: { sides: 6 } }, bare);
+  assert.notEqual(again.result.isError, true);
 });
