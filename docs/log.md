@@ -45,3 +45,9 @@ Append-only. Newest entries at the bottom.
 - ZAP imported 11 requests, started the active scan and was cancelled by the 30-minute limit on three runs, with no report. Not diagnosed further: the plan's active scan has no time bound and the logs show nothing between start and cancellation
 - `mcp-zap-scan.yml` changed: runs weekly, on demand and when its own file changes (not on every push), `concurrency` keeps one scan at a time, timeout raised to 90 minutes. The 90 is a guess, to be replaced by a measured run
 
+## [2026-12-07] update | ZAP scan removed
+
+- Removed `.github/workflows/mcp-zap-scan.yml` at the owner's request after the active scan failed to finish in 30 minutes on three runs. The earlier entries about it stay as they were
+- The server has had no security scan. `monk-eee/starling` (`mcp-check.yml`) and the smoke test (`test.yml`) remain
+- A ZAP run already started on GitHub keeps running until its time limit; deleting the file does not stop it
+

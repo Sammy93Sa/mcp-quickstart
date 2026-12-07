@@ -8,9 +8,8 @@ sources:
   - code: package.json
   - code: README.md
   - code: .github/workflows/mcp-check.yml
-  - code: .github/workflows/mcp-zap-scan.yml
   - code: test/smoke.test.mjs
-verified_at: 64f2fde
+verified_at: 33bdb64
 ---
 
 # MCP server (server.mjs)
@@ -44,7 +43,7 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 
 > ⚠️ The server listens on `127.0.0.1` only and has no authentication. claude.ai cannot reach it until it is hosted at a public HTTPS address, and once hosted anyone who can reach it can call its tools. Add sign-in before exposing it.
 
-> ⚠️ Two CI workflows (`.github/workflows/mcp-check.yml`, `.github/workflows/mcp-zap-scan.yml`) start `node server.mjs` and target `http://127.0.0.1:3000/mcp`. Both hard-code port 3000 and treat any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:105`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update both workflows or CI will fail at startup. The ZAP workflow sends mutating `tools/call` requests, so point it only at a server you own.
+> ⚠️ The CI workflow `.github/workflows/mcp-check.yml` starts `node server.mjs` and targets `http://127.0.0.1:3000/mcp`. It hard-codes port 3000 and treats any HTTP answer to `GET /mcp` as "up", which the server's 405 satisfies (`server.mjs:105`). If you change the default port, or make `GET /mcp` hang or refuse the connection, update that workflow or CI will fail at startup.
 
 > ⚠️ A client that starts with `server/discover` and the 2026-07-28 header is rejected with HTTP 400, not "method not found". Starling's default `auto` mode does exactly that and gives up with `transport_error` instead of falling back to `initialize`, so `.github/workflows/mcp-check.yml` pins `protocol: '2025-11-25'`. Remove the pin only after the SDK supports 2026-07-28.
 
@@ -60,4 +59,4 @@ The official docs for the 2026-07-28 revision show results with a `resultType` f
 
 ## Not verified here
 
-The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed. On GitHub the Test workflow and the Starling check pass (5 of 5 checks on revision 2025-11-25). The ZAP active scan imported 11 requests from this server but did not finish within 30 minutes on three runs, so there is no ZAP report yet; its workflow now runs weekly, on demand and when its own file changes, with a 90-minute limit.
+The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed. On GitHub the Test workflow and the Starling check pass (5 of 5 checks on revision 2025-11-25). A ZAP active scan was tried and removed: it imported 11 requests from this server but did not finish within 30 minutes on three runs, so no ZAP report exists and the server has not been security-scanned.
