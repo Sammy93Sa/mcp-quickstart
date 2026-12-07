@@ -1,7 +1,15 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
+import { completable } from '@modelcontextprotocol/sdk/server/completable.js';
 import { z } from 'zod';
+
+// Suggestions offered by completion/complete for the `game` argument of the roll-for-game prompt.
+const GAMES = ['Dungeons & Dragons', 'Monopoly', 'Risk', 'Yahtzee', 'Backgammon', 'Ludo'];
+
+// Suggestions for the variables of the dice://odds/{sides}/{count} resource template.
+const SIDES = ['4', '6', '8', '10', '12', '20', '100'];
+const COUNTS = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 function buildServer() {
   const server = new McpServer({ name: 'quickstart-server', version: '1.0.0' }); // the name Claude sees
@@ -39,13 +47,43 @@ function buildServer() {
     }),
   );
 
+  // A resource template is a parameterised URI. Each variable can offer completion/complete suggestions.
+  server.registerResource(
+    'dice-odds',
+    new ResourceTemplate('dice://odds/{sides}/{count}', {
+      list: undefined, // templates are discovered through resources/templates/list, not listed one by one
+      complete: {
+        sides: (value) => SIDES.filter((s) => s.startsWith(String(value ?? ''))),
+        count: (value) => COUNTS.filter((c) => c.startsWith(String(value ?? ''))),
+      },
+    }),
+    {
+      title: 'Dice odds',
+      description: 'Lowest, highest and average total for `count` dice with `sides` sides each.',
+      mimeType: 'application/json',
+    },
+    async (uri, { sides, count }) => {
+      const s = Number(sides);
+      const c = Number(count);
+      if (!Number.isInteger(s) || s < 2 || s > 100 || !Number.isInteger(c) || c < 1 || c > 10) {
+        throw new Error('sides must be a whole number from 2 to 100 and count from 1 to 10');
+      }
+      const odds = { sides: s, count: c, min: c, max: c * s, average: (c * (s + 1)) / 2 };
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(odds) }] };
+    },
+  );
+
   // Third primitive: a prompt is a reusable template the user (not the model) picks.
   server.registerPrompt(
     'roll-for-game',
     {
       title: 'Roll for a game',
       description: 'Ask the model to roll the right dice for a tabletop game.',
-      argsSchema: { game: z.string().describe('Name of the game, for example Dungeons & Dragons') },
+      argsSchema: {
+        game: completable(z.string().describe('Name of the game, for example Dungeons & Dragons'), (value) =>
+          GAMES.filter((g) => g.toLowerCase().startsWith(String(value ?? '').toLowerCase())),
+        ),
+      },
     },
     ({ game }) => ({
       messages: [{ role: 'user', content: { type: 'text', text: `Use the roll_dice tool to make a typical opening roll for ${game}, then explain what the result means.` } }],

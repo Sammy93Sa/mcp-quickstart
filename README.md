@@ -6,7 +6,8 @@ A minimal MCP server in plain JavaScript (no build step). It exposes the three s
 | --- | --- | --- |
 | Tool | `roll_dice` | Rolls `count` dice with `sides` sides each and returns each roll and the total |
 | Resource | `dice://rules` | Read-only text describing the limits `roll_dice` enforces |
-| Prompt | `roll-for-game` | Template that asks the model to roll the right dice for a named game |
+| Resource template | `dice://odds/{sides}/{count}` | Lowest, highest and average total for that many dice, with `completion/complete` suggestions for both variables |
+| Prompt | `roll-for-game` | Template that asks the model to roll the right dice for a named game; the `game` argument has `completion/complete` suggestions |
 
 It uses the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) over Streamable HTTP, stateless, listening on `127.0.0.1:3000`.
 
