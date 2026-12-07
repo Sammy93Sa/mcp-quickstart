@@ -4,12 +4,23 @@ name: ZAP MCP scan
 # The target here is this repo's own dice server on the runner's loopback,
 # so nothing outside the job is touched. Never point it at a service you do
 # not own.
+# An active scan is slow: on GitHub's runner three runs imported 11 requests,
+# started the active scan and were still going when the 30-minute limit cancelled
+# them, without writing a report. So it does not run on every push. It runs when
+# this file changes, weekly, and on demand (Actions > ZAP MCP scan > Run workflow).
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/mcp-zap-scan.yml'
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
+
+# Never run two scans at once; a newer one replaces an older one.
+concurrency:
+  group: zap-mcp-scan
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,8 +28,10 @@ permissions:
 jobs:
   zap-mcp-scan:
     runs-on: ubuntu-latest
-    # ZAP's plan waits up to 5 min for passive scans twice, plus the active scan.
-    timeout-minutes: 30
+    # The plan waits up to 5 min for passive scans twice, plus an active scan whose
+    # length is not bounded by the plan. 30 minutes was not enough; 90 is a guess to
+    # find out how long it really takes. Lower it once there is a measured run.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 

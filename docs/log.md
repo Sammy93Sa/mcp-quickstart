@@ -38,3 +38,10 @@ Append-only. Newest entries at the bottom.
 - Checked that the test can fail: loosening the `sides` limit in `server.mjs` made the bad-argument test fail, and the change was reverted
 - The test runs against the stateless HTTP transport only. It does not cover the Inspector or a real Claude Code client
 
+## [2026-12-07] update | first CI runs on GitHub
+
+- Read through the public GitHub API (no sign-in needed for a public repo): `Test` passed on the first run
+- Starling failed with `transport_error` (0 of 5 checks). Cause: its default `auto` mode sends `server/discover` with `mcp-protocol-version: 2026-07-28`, SDK 1.32.2 answers HTTP 400, and `auto` only falls back to `initialize` on "method not found". Fixed by `protocol: '2025-11-25'` in `mcp-check.yml` (`1884fcf`); the check now passes 5 of 5
+- ZAP imported 11 requests, started the active scan and was cancelled by the 30-minute limit on three runs, with no report. Not diagnosed further: the plan's active scan has no time bound and the logs show nothing between start and cancellation
+- `mcp-zap-scan.yml` changed: runs weekly, on demand and when its own file changes (not on every push), `concurrency` keeps one scan at a time, timeout raised to 90 minutes. The 90 is a guess, to be replaced by a measured run
+

@@ -10,7 +10,7 @@ sources:
   - code: .github/workflows/mcp-check.yml
   - code: .github/workflows/mcp-zap-scan.yml
   - code: test/smoke.test.mjs
-verified_at: 899a95a
+verified_at: 1884fcf
 ---
 
 # MCP server (server.mjs)
@@ -60,4 +60,4 @@ The official docs for the 2026-07-28 revision show results with a `resultType` f
 
 ## Not verified here
 
-The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed. The two CI workflows were pushed but had not run on GitHub when this was written, so it is not known whether the Starling check or the ZAP scan passes.
+The official Inspector CLI (`npx @modelcontextprotocol/inspector --cli ...`, command in `README.md`) was not run against this server in the build environment, because the environment refused it. The curl checks in `README.md` were run and passed. On GitHub the Test workflow and the Starling check pass (5 of 5 checks on revision 2025-11-25). The ZAP active scan imported 11 requests from this server but did not finish within 30 minutes on three runs, so there is no ZAP report yet; its workflow now runs weekly, on demand and when its own file changes, with a 90-minute limit.
