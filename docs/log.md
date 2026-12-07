@@ -21,4 +21,4 @@ Append-only. Newest entries at the bottom.
 
 - `server.mjs` gained `completion/complete` for the `roll-for-game` prompt and the `dice://odds/{sides}/{count}` resource template
 - `subsystems/mcp-server.md` rewritten for it: two new traps (resource errors are JSON-RPC errors, completion is not validation) and a note that replies use the older result shape
-- `verified_at` moved to `e2aad3b`
+- `verified_at` moved to `6daeca6`
