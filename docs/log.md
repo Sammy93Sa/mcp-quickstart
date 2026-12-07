@@ -22,3 +22,11 @@ Append-only. Newest entries at the bottom.
 - `server.mjs` gained `completion/complete` for the `roll-for-game` prompt and the `dice://odds/{sides}/{count}` resource template
 - `subsystems/mcp-server.md` rewritten for it: two new traps (resource errors are JSON-RPC errors, completion is not validation) and a note that replies use the older result shape
 - `verified_at` moved to `6daeca6`
+
+## [2026-12-07] update | CI workflows
+
+- Added `.github/workflows/mcp-check.yml` (Starling conformance `check`) and `.github/workflows/mcp-zap-scan.yml` (ZAP active scan). Both start `server.mjs` on the runner and target `http://127.0.0.1:3000/mcp`; commits `3e22cf3` and `580ccca`
+- Third-party actions are pinned to the commit of their tag (`monk-eee/starling` v0.6.0, `zaproxy/action-mcp-scan` v0.1.0), and both workflows have `permissions: contents: read`
+- ZAP runs with `fail_action: false` and `allow_issue_writing: false`: it reports to the `zap_mcp_scan` artifact and does not fail the build or open issues
+- Neither workflow had run on GitHub when this was written, so whether the checks pass is not yet known
+- No page covers CI yet. `release-commands:` stays empty: the workflows check the server, they do not deploy it
