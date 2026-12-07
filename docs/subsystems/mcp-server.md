@@ -9,7 +9,7 @@ sources:
   - code: README.md
   - code: .github/workflows/mcp-check.yml
   - code: test/smoke.test.mjs
-verified_at: 33bdb64
+verified_at: b1fc442
 ---
 
 # MCP server (server.mjs)
