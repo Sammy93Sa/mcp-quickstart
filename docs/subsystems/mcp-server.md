@@ -7,7 +7,7 @@ sources:
   - code: server.mjs
   - code: package.json
   - code: README.md
-verified_at: 6daeca6
+verified_at: 6271f7f
 ---
 
 # MCP server (server.mjs)
