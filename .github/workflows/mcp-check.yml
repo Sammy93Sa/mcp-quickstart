@@ -1,0 +1,60 @@
+name: MCP conformance check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# The job only needs to read the repo. Starling's own `github-token` input
+# defaults to this token, so keeping it read-only limits what the action can do.
+permissions:
+  contents: read
+
+jobs:
+  mcp-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start the MCP server
+        run: |
+          node server.mjs > server.log 2>&1 &
+          echo $! > server.pid
+          # Wait until the port answers (any HTTP status means the server is up).
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:3000/mcp; then
+              echo "server is up after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server did not start" >&2
+          cat server.log >&2
+          exit 1
+
+      # Pinned to the commit of the v0.6.0 tag rather than the tag itself,
+      # because a tag can be moved after you reviewed it.
+      - name: Starling MCP Check & Load
+        uses: monk-eee/starling@a6e61eaee2dfc3f6717148d2fcef47bac7267984 # v0.6.0
+        with:
+          command: check
+          url: http://127.0.0.1:3000/mcp
+          all-protocols: 'false'
+
+      - name: Server log
+        if: always()
+        run: cat server.log
+
+      - name: Stop the MCP server
+        if: always()
+        run: kill "$(cat server.pid)" 2>/dev/null || true
