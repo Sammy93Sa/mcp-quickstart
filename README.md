@@ -50,6 +50,14 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 
 Use `resources/list` or `prompts/list` to see the other primitives.
 
+## Run the tests
+
+```bash
+npm test
+```
+
+This starts `server.mjs` on a free port and checks the tool, both resources, the prompt, completion and the error cases over HTTP. It needs nothing beyond Node 20 or newer. GitHub runs the same command on every push (`.github/workflows/test.yml`).
+
 ## Before you expose it
 
 This server has no authentication, so anyone who can reach it can call its tools. Add sign-in before hosting it on a public URL. It is also bound to localhost only, so claude.ai cannot reach it until you host it at a public HTTPS address.

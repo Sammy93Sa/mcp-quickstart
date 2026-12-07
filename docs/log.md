@@ -30,3 +30,11 @@ Append-only. Newest entries at the bottom.
 - ZAP runs with `fail_action: false` and `allow_issue_writing: false`: it reports to the `zap_mcp_scan` artifact and does not fail the build or open issues
 - Neither workflow had run on GitHub when this was written, so whether the checks pass is not yet known
 - No page covers CI yet. `release-commands:` stays empty: the workflows check the server, they do not deploy it
+
+## [2026-12-07] update | smoke test
+
+- Added `test/smoke.test.mjs` (10 tests, `node --test`, no new dependencies) and pointed `npm test` at it. It starts `server.mjs` on a free port and exercises the tool, both resources, the prompt, completion, the two error shapes, and the 405 and 406 responses
+- Added `.github/workflows/test.yml`, which runs `npm test` on every push and pull request
+- Checked that the test can fail: loosening the `sides` limit in `server.mjs` made the bad-argument test fail, and the change was reverted
+- The test runs against the stateless HTTP transport only. It does not cover the Inspector or a real Claude Code client
+

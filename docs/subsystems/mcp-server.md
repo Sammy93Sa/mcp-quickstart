@@ -9,6 +9,7 @@ sources:
   - code: README.md
   - code: .github/workflows/mcp-check.yml
   - code: .github/workflows/mcp-zap-scan.yml
+  - code: test/smoke.test.mjs
 verified_at: 4e0993d
 ---
 
@@ -50,6 +51,10 @@ The model calls tools, the client loads resources, and the user picks prompts. T
 Written against `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7 (the Anthropic quickstart this came from was verified with 1.30.1 and 4.6.5). The SDK marks the older `resource()` and `prompt()` methods deprecated in favour of `registerResource()` and `registerPrompt()`, which this file uses.
 
 The official docs for the 2026-07-28 revision show results with a `resultType` field, per-request `_meta`, and caching hints (`ttlMs`, `cacheScope`). The replies from this server, checked with curl, carry none of these, so it answers in the older shape. Whether SDK 1.32.2 can negotiate the newer revision was not checked.
+
+## Tests
+
+`npm test` runs `test/smoke.test.mjs`, which spawns `server.mjs` with `PORT` set to a free port and calls it over HTTP. It covers the tool, both resources, the prompt, completion, the two error shapes and the 405 and 406 answers. Because it starts the real file, it fails if the server stops answering `GET /mcp` or changes an error shape the traps above describe.
 
 ## Not verified here
 
