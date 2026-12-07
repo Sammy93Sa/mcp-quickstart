@@ -10,7 +10,7 @@ sources:
   - code: .github/workflows/mcp-check.yml
   - code: .github/workflows/mcp-zap-scan.yml
   - code: test/smoke.test.mjs
-verified_at: 4e0993d
+verified_at: 899a95a
 ---
 
 # MCP server (server.mjs)
